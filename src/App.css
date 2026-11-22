@@ -165,6 +165,10 @@ section h3 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
    transparent or the video stays hidden behind an opaque backdrop. */
 html.playerwin, html.playerwin body, html.playerwin #root { background: transparent; }
 .player-page { position: fixed; inset: 0; }
+/* chrome auto-hide: fade out 3s after last mouse move, back on movement */
+.player-head, .osc { transition: opacity .35s ease; }
+.player-page.idle .player-head,
+.player-page.idle .osc { opacity: 0; pointer-events: none; }
 .player-head {
   position: absolute; top: 0; left: 0; right: 0; z-index: 2;
   display: flex; align-items: center; gap: 14px; padding: 16px 24px 30px;

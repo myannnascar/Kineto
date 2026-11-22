@@ -21,10 +21,54 @@ function fmt(s: number): string {
  */
 function Player({ item }: { item: BaseItemDto }) {
   const seekDrag = useRef<number | null>(null);
+  const hovering = useRef(false);
+  const pausedRef = useRef(false);
   const [pos, setPos] = useState(0);
   const [dur, setDur] = useState(0);
   const [paused, setPaused] = useState(false);
   const [vol, setVol] = useState(100);
+  const [idle, setIdle] = useState(false);
+  pausedRef.current = paused;
+
+  // Auto-hide chrome: fade out 3s after the last mouse/key activity; any
+  // movement brings it back. Stays visible while paused or while hovering
+  // the bars (never vanishes mid-seek-drag).
+  useEffect(() => {
+    let t = 0;
+    const arm = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(() => {
+        if (!pausedRef.current && !hovering.current) setIdle(true);
+      }, 3000);
+    };
+    const wake = () => {
+      setIdle(false);
+      arm();
+    };
+    const over = (e: Event) => {
+      if ((e.target as Element)?.closest?.(".player-head,.osc")) hovering.current = true;
+      else hovering.current = false;
+    };
+    window.addEventListener("mousemove", wake);
+    window.addEventListener("mousemove", over);
+    window.addEventListener("keydown", wake);
+    wake();
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener("mousemove", wake);
+      window.removeEventListener("mousemove", over);
+      window.removeEventListener("keydown", wake);
+    };
+  }, []);
+
+  // Resuming playback re-arms the hide timer.
+  useEffect(() => {
+    if (!paused) {
+      const t = setTimeout(() => {}, 0);
+      clearTimeout(t);
+      window.dispatchEvent(new Event("mousemove"));
+    }
+  }, [paused]);
 
   useEffect(() => {
     getCurrentWindow().setTitle(item.Name ?? "Kineto").catch(() => {});
@@ -96,7 +140,7 @@ function Player({ item }: { item: BaseItemDto }) {
   }, [item.Id]);
 
   return (
-    <div className="player-page">
+    <div className={idle ? "player-page idle" : "player-page"}>
       <div className="player-head">
         <button className="icon-btn" onClick={() => getCurrentWindow().close()}>
           ✕
