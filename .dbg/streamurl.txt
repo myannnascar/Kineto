@@ -1,1 +1,0 @@
-http://10.10.10.31:8096/Videos/822455e7aba47a317acad361dfecd893/stream?Static=true&MediaSourceId=822455e7aba47a317acad361dfecd893&api_key=a8e9b97c6a5843f4bb71513e2738517e
