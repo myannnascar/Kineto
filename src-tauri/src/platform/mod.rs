@@ -78,28 +78,49 @@ pub fn mpv_lib_path() -> Option<PathBuf> {
     }
 }
 
-/// Create a child window under `parent` (native HWND/NSView handle as isize).
-/// Must be called on the UI thread (tauri setup). Returns host handle.
-pub fn create_video_host(parent: isize) -> Option<isize> {
+/// Create the native video host window (mpv `wid` target). Must be called on
+/// the UI thread (tauri setup). Returns host handle.
+pub fn create_video_host() -> Option<isize> {
     #[cfg(windows)]
     {
-        windows::create_video_host(parent)
+        windows::create_video_host()
     }
     #[cfg(not(windows))]
     {
-        let _ = parent;
         None
     }
 }
 
-/// Move/resize the host (parent client coords, physical px). `restack_bottom`
-/// keeps it below the webview child so transparent CSS regions reveal video.
-pub fn set_host_rect(host: isize, x: i32, y: i32, w: i32, h: i32, restack_bottom: bool) {
+/// Track the player window: host covers its client area, z-ordered directly
+/// below it (player webview is transparent → video shows through).
+pub fn track_host_below(host: isize, anchor: isize) {
     #[cfg(windows)]
-    windows::set_host_rect(host, x, y, w, h, restack_bottom);
+    windows::track_host_below(host, anchor);
     #[cfg(not(windows))]
     {
-        let _ = (host, x, y, w, h, restack_bottom);
+        let _ = (host, anchor);
+    }
+}
+
+/// Hide + park the host off-screen (idle / player closed).
+pub fn park_host(host: isize) {
+    #[cfg(windows)]
+    windows::park_host(host);
+    #[cfg(not(windows))]
+    {
+        let _ = host;
+    }
+}
+
+/// Whether the host window is still alive.
+pub fn host_alive(host: isize) -> bool {
+    #[cfg(windows)]
+    {
+        windows::host_alive(host)
+    }
+    #[cfg(not(windows))]
+    {
+        host != 0
     }
 }
 

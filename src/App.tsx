@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
 import "./App.css";
 import { api } from "./api";
-import type { BaseItemDto, Session } from "./types";
+import type { Session } from "./types";
 import { Connect } from "./pages/Connect";
 import { Library } from "./pages/Library";
-import { Player } from "./pages/Player";
 
 type Phase = "loading" | "connect" | "library";
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>("loading");
   const [session, setSession] = useState<Session | null>(null);
-  const [playItem, setPlayItem] = useState<BaseItemDto | null>(null);
 
   useEffect(() => {
     // Restore persisted session (auto-login) on startup.
@@ -40,20 +38,14 @@ export default function App() {
       />
     );
   return (
-    <>
-      {playItem ? (
-        <Player item={playItem} onBack={() => setPlayItem(null)} />
-      ) : (
-        <Library
-          session={session!}
-          onPlay={setPlayItem}
-          onLogout={() => {
-            api.logout();
-            setSession(null);
-            setPhase("connect");
-          }}
-        />
-      )}
-    </>
+    <Library
+      session={session!}
+      onPlay={(it) => api.playerOpen(it.Id).catch(console.error)}
+      onLogout={() => {
+        api.logout();
+        setSession(null);
+        setPhase("connect");
+      }}
+    />
   );
 }

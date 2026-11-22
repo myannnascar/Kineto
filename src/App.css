@@ -27,7 +27,7 @@ body {
   user-select: none;
 }
 /* player mode: html background must not block the native video band */
-body.playing { background: transparent; }
+
 
 button { font-family: inherit; }
 
@@ -158,29 +158,32 @@ section h3 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
 
 .splash { height: 100%; background: var(--bg); }
 
-/* ---- player ---- */
-/* The page root MUST be transparent so the .video-host band lets the native
-   mpv child window through; opaque bars provide their own backgrounds. */
-.player-page {
-  position: fixed; inset: 0; z-index: 50;
-  display: flex; flex-direction: column; background: transparent;
-}
+/* ---- player (own window, transparent-chain) ---- */
+/* The native mpv popup is z-ordered DIRECTLY BELOW this transparent window
+   and covers its whole client area; the bars below are real translucent
+   overlays composited on top of the video. html/body/#root must stay
+   transparent or the video stays hidden behind an opaque backdrop. */
+html.playerwin, html.playerwin body, html.playerwin #root { background: transparent; }
+.player-page { position: fixed; inset: 0; }
 .player-head {
-  display: flex; align-items: center; gap: 14px; padding: 14px 24px;
-  background: var(--bg);
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2;
+  display: flex; align-items: center; gap: 14px; padding: 16px 24px 30px;
+  background: linear-gradient(to bottom, rgba(10,10,12,.82), rgba(10,10,12,0));
 }
-.player-head h2 { flex: 1; font-size: 15px; font-weight: 700;
+.player-head h2 { flex: 1; font-size: 15px; font-weight: 700; color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,.65);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* transparent hole through which the native mpv host child window shows */
-.video-host { flex: 1; margin: 0; background: transparent;
-  display: grid; place-items: center; }
-.play-err { color: #ff453a; font-size: 13px; }
+.play-err { position: absolute; inset: 0; display: grid; place-items: center;
+  color: #ff453a; font-size: 13px; }
 
 .osc {
-  display: flex; align-items: center; gap: 14px; padding: 14px 24px;
-  background: var(--bg);
+  position: absolute; bottom: 0; left: 0; right: 0; z-index: 2;
+  display: flex; align-items: center; gap: 14px; padding: 26px 24px 18px;
+  background: linear-gradient(to top, rgba(10,10,12,.86), rgba(10,10,12,.3) 65%, rgba(10,10,12,0));
 }
+.osc .seek { flex: 1; }
+.osc .vol { width: 110px; }
 .osc .seek { flex: 1; }
 .osc input[type="range"] { accent-color: var(--accent); cursor: pointer; }
 .osc .time { font-variant-numeric: tabular-nums; font-size: 12px;

@@ -152,10 +152,9 @@ export function Library({
           item={detail}
           onBack={() => setDetail(null)}
           onOpen={setDetail}
-          onPlay={(it) => {
-            setDetail(null);
-            onPlay(it);
-          }}
+          // Playing opens a separate window — the main window must NOT
+          // navigate away; keep whatever page (detail included) as-is.
+          onPlay={onPlay}
         />
       )}
     </div>

@@ -20,8 +20,9 @@
 - `display.ts` — 唯一的显示层映射（typeLabel/INCLUDE_BY_COLLECTION/ORG_TYPES/isPlayable）
 - `pages/Detail.tsx` — Series(季 pill+分集单行列表)/Season/BoxSet 详情+播放按钮
 - `components/RowScroller.tsx` — 悬停翻页按钮横滚容器
-- `pages/Player.tsx` — 播放时给 body 加 `playing` class（背景透明让 native 视频透出）
+- `pages/Player.tsx` — 播放器窗 UI（透明窗+popup 在下架构）：`html.playerwin` 透明链；标题/OSC 绝对定位半透明渐变条叠加；rAF `player_track` 帧级跟随（单次 in-flight）；挂载时 player_get 回填 duration/time-pos/pause + RunTimeTicks 兜底
 
 ## Progress Log
 - 2025-11-22 M1: 连接页+海报墙+继续观看完成。
 - 2025-11-22 M2: Player OSC/播放路由；海报统一；收纳修复；详情页+分集列表；RowScroller；body.playing 透明链；全部经 CDP 自测（导航/进度 UI 实时 ✅）。
+- 2025-11-22 M2-14（用户 5 问题）：Library 播放保持原页（不关详情）；Player 重写（透明叠加 UI+rAF 跟随+时长回填）；主窗保持不动已 CDP 验证，整体用户手截屏验收通过。

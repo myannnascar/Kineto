@@ -5,8 +5,10 @@ use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Gdi::CreateSolidBrush;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, HWND_BOTTOM, RegisterClassExW, SW_HIDE, SW_SHOW,
-    SWP_NOACTIVATE, SetWindowPos, ShowWindow, WINDOW_STYLE, WNDCLASSEXW, WS_CHILD, WS_CLIPSIBLINGS,
+    CreateWindowExW, DefWindowProcW, GetClientRect, GetParent, GetWindow, GetWindowRect, IsWindow,
+    RegisterClassExW, SW_HIDE, SW_SHOW, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOZORDER,
+    SetWindowPos, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, GW_HWNDNEXT,
+    WS_CLIPCHILDREN, WS_CLIPSIBLINGS, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 use windows::core::{PCWSTR, w};
 
@@ -62,7 +64,16 @@ fn is_windows_11() -> bool {
     info.dw_build_number >= 22000
 }
 
-// ---- mpv video host: WS_CHILD window stacked below the webview ------------
+// ---- mpv video host: unowned WS_POPUP kept DIRECTLY BELOW the player -----
+// WHY: WebView2 paints via DirectComposition visuals attached above normal
+// child-HWND content — a WS_CHILD host is NEVER composited (verified 2025-11:
+// red host invisible in every z-order), not even through transparent webview
+// pixels. An UNOWNED top-level popup inserted just below the (transparent)
+// player window shows through the webview's alpha — giving true translucent
+// OSC/title overlays painted by the webview ON TOP of the native video.
+// `track_host_below` re-asserts size+pos+z each poll; safe from any thread
+// thanks to SWP_ASYNCWINDOWPOS (M2-12b deadlock lesson: never touch the
+// popup synchronously from window-event handlers).
 
 pub fn mpv_lib_path() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
@@ -77,31 +88,28 @@ unsafe extern "system" fn host_wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM
     unsafe { DefWindowProcW(h, msg, wp, lp) }
 }
 
-pub fn create_video_host(parent: isize) -> Option<isize> {
-    if parent == 0 {
-        return None;
-    }
+pub fn create_video_host() -> Option<isize> {
     let hinst = unsafe { GetModuleHandleW(PCWSTR::null()) }.ok()?;
     HOST_CLASS.call_once(|| unsafe {
         let mut wc = WNDCLASSEXW::default();
         wc.cbSize = std::mem::size_of::<WNDCLASSEXW>() as u32;
         wc.lpfnWndProc = Some(host_wndproc);
         wc.hInstance = hinst.into();
-        wc.hbrBackground = CreateSolidBrush(COLORREF(0x0000FF)); // debug red (BGR)
+        wc.hbrBackground = CreateSolidBrush(COLORREF(0)); // black letterbox
         wc.lpszClassName = w!("KinetoMpvHost");
         RegisterClassExW(&wc);
     });
     let hwnd = unsafe {
         CreateWindowExW(
-            Default::default(),
+            WINDOW_EX_STYLE(WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0),
             w!("KinetoMpvHost"),
             PCWSTR::null(),
-            WINDOW_STYLE(WS_CHILD.0 | WS_CLIPSIBLINGS.0),
-            0,
-            0,
-            640,
-            360,
-            Some(HWND(parent as *mut _)),
+            WINDOW_STYLE(WS_POPUP.0 | WS_CLIPCHILDREN.0 | WS_CLIPSIBLINGS.0),
+            -32000, // parked off-screen until first tracking tick
+            -32000,
+            1,
+            1,
+            None, // unowned: z-order vs the player window is explicit
             None,
             Some(hinst.into()),
             None,
@@ -114,26 +122,77 @@ pub fn create_video_host(parent: isize) -> Option<isize> {
     Some(hwnd.0 as isize)
 }
 
-pub fn set_host_rect(host: isize, x: i32, y: i32, w: i32, h: i32, restack_bottom: bool) {
-    if host == 0 {
+/// Cover `anchor`'s client area exactly and sit DIRECTLY BELOW it in z-order
+/// (the player window is transparent there, so the video shows through).
+/// Cheap: skips SetWindowPos when geometry and z-order are already correct.
+pub fn track_host_below(host: isize, anchor: isize) {
+    if host == 0 || anchor == 0 {
         return;
     }
     let hwnd = HWND(host as *mut _);
+    let anchor_h = HWND(anchor as *mut _);
     unsafe {
+        if !IsWindow(Some(hwnd)).as_bool() || !IsWindow(Some(anchor_h)).as_bool() {
+            return;
+        }
+        let mut rc = windows::Win32::Foundation::RECT::default();
+        let _ = GetClientRect(anchor_h, &mut rc);
+        let (w, h) = (rc.right.max(1), rc.bottom.max(1));
+        let mut pt = windows::Win32::Foundation::POINT { x: 0, y: 0 };
+        let _ = windows::Win32::Graphics::Gdi::ClientToScreen(anchor_h, &mut pt);
+        let mut cur = windows::Win32::Foundation::RECT::default();
+        let _ = GetWindowRect(hwnd, &mut cur);
+        let pos_ok = cur.left == pt.x
+            && cur.top == pt.y
+            && cur.right - cur.left == w
+            && cur.bottom - cur.top == h;
+        let z_ok = GetWindow(anchor_h, GW_HWNDNEXT)
+            .map(|n| n.0 == hwnd.0)
+            .unwrap_or(false);
+        if pos_ok && z_ok {
+            return;
+        }
+        // SWP_ASYNCWINDOWPOS: post the request instead of synchronously sending
+        // window messages — the sync cascade into mpv's child-window thread
+        // deadlocked the UI thread on maximize/restore (M2-12b).
+        // hwndInsertAfter = anchor → host lands just below the player window.
         let _ = SetWindowPos(
             hwnd,
-            if restack_bottom {
-                Some(HWND_BOTTOM)
-            } else {
-                None
-            },
-            x,
-            y,
+            Some(anchor_h),
+            pt.x,
+            pt.y,
             w,
             h,
-            SWP_NOACTIVATE,
+            SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
         );
     }
+}
+
+/// Hide + move the popup far off-screen (idle state).
+pub fn park_host(host: isize) {
+    if host == 0 {
+        return;
+    }
+    unsafe {
+        let _ = ShowWindow(HWND(host as *mut _), SW_HIDE);
+        let _ = SetWindowPos(
+            HWND(host as *mut _),
+            None,
+            -32000,
+            -32000,
+            1,
+            1,
+            SWP_NOACTIVATE | SWP_NOZORDER | SWP_ASYNCWINDOWPOS,
+        );
+    }
+}
+
+/// True if the host HWND is still a live window.
+pub fn host_alive(host: isize) -> bool {
+    host != 0
+        && unsafe {
+            windows::Win32::UI::WindowsAndMessaging::IsWindow(Some(HWND(host as *mut _))).as_bool()
+        }
 }
 
 pub fn set_host_visible(host: isize, visible: bool) {
@@ -153,7 +212,7 @@ pub fn host_debug(host: isize) -> serde_json::Value {
     use windows::Win32::Foundation::POINT;
     use windows::Win32::Graphics::Gdi::ClientToScreen;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetParent, GetWindowLongPtrW, GetWindowRect, IsWindow, IsWindowVisible, GWL_STYLE,
+        GWL_STYLE, GetWindowLongPtrW, GetWindowRect, IsWindow, IsWindowVisible,
     };
     if host == 0 {
         return serde_json::json!({"host": 0});
@@ -170,7 +229,7 @@ pub fn host_debug(host: isize) -> serde_json::Value {
             "visible": IsWindowVisible(hwnd).as_bool(),
             "style": format!("{:#x}", GetWindowLongPtrW(hwnd, GWL_STYLE)),
             "screenRect": [rc.left, rc.top, rc.right, rc.bottom],
-            "parent": GetParent(hwnd).map(|p| p.0 as isize).unwrap_or(0),
+            "below": GetParent(hwnd).map(|p| p.0 as isize).unwrap_or(0),
         })
     }
 }

@@ -205,6 +205,31 @@ impl Client {
             .map_err(|e| format!("PlaybackInfo 解析失败: {e}"))
     }
 
+    /// Authoritative video pixel size for window sizing. Jellyfin 12 returns
+    /// VideoWidth/Height = null in PlaybackInfo, so read the first Video
+    /// *MediaStream* (verified against 12.1.0 with curl).
+    pub async fn video_size(&self, item_id: &str) -> Option<(i64, i64)> {
+        let v: serde_json::Value = self
+            .get(&format!("/Items/{item_id}?fields=MediaSources,MediaStreams"))
+            .await
+            .ok()?;
+        let ms = v.get("MediaSources")?.get(0)?;
+        let direct = || -> Option<(i64, i64)> {
+            let w = ms.get("VideoWidth")?.as_i64()?;
+            let h = ms.get("VideoHeight")?.as_i64()?;
+            (w > 0 && h > 0).then_some((w, h))
+        };
+        if let s @ Some(_) = direct() {
+            return s;
+        }
+        ms.get("MediaStreams")?
+            .as_array()?
+            .iter()
+            .find(|s| s.get("Type").and_then(serde_json::Value::as_str) == Some("Video"))
+            .and_then(|s| Some((s.get("Width")?.as_i64()?, s.get("Height")?.as_i64()?)))
+            .filter(|(w, h)| *w > 0 && *h > 0)
+    }
+
     /// Direct-play stream URL (Static = no server-side remux/transcode).
     pub fn stream_url(&self, item_id: &str, media_source_id: &str) -> String {
         let key = self.token.clone().unwrap_or_default();

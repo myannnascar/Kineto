@@ -12,6 +12,7 @@ Jellyfin REST 访问层。分类 100% 服务器权威：`CollectionType`(库) / 
 - 12.x 端点：季/集用 `/Shows/{sid}/Seasons`、`/Shows/{sid}/Episodes`；单条 `GET /Items/{id}`；旧顶层 /Seasons /Episodes 已 404
 - 字幕流(M3 用)：`/Videos/{id}/{ms}/Subtitles/{idx}/{ticks}/Stream.srt`
 - commands 全集：jf_probe_server/login/restore/logout/views/items(含 excludeItemTypes)/seasons/episodes/get_item/resume/image_url(含 imageType)
+- **Jellyfin 12：PlaybackInfo.MediaSources[].VideoWidth/Height 全 null**（curl 实测）；视频真实分辨率取 `GET /Items/{id}?fields=MediaSources,MediaStreams` → MediaStreams[Type=Video].Width/Height（`client.video_size()`，M2-14）
 
 ## Constraints
 - **端点按官方 OpenAPI(12.x)**：登录体 `{Username,Pw}`；`/UserViews`、`/UserItems/Resume`、`/Users/Me`；query 参数 camelCase；认证头前缀 `MediaBrowser`

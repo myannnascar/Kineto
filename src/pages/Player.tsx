@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api } from "../api";
 import type { BaseItemDto } from "../types";
 
@@ -11,82 +12,96 @@ function fmt(s: number): string {
   return (h ? `${h}:${String(m).padStart(2, "0")}` : `${m}`) + `:${String(ss).padStart(2, "0")}`;
 }
 
-/** Full-screen play view. The video itself renders in a native child window
- *  (mpv); the transparent .video-host div just tells Rust where to place it. */
-export function Player({ item, onBack }: { item: BaseItemDto; onBack: () => void }) {
-  const hostRef = useRef<HTMLDivElement>(null);
+/**
+ * Player window UI. The window itself is TRANSPARENT; the native mpv popup
+ * sits directly below it (z-order) covering the whole client area, so these
+ * bars are true translucent overlays composited ON TOP of the video.
+ * The rAF `player_track` loop keeps the popup glued to this window's client
+ * area (drag/resize/maximize follow at frame rate — fixes "floating video").
+ */
+function Player({ item }: { item: BaseItemDto }) {
   const seekDrag = useRef<number | null>(null);
   const [pos, setPos] = useState(0);
   const [dur, setDur] = useState(0);
   const [paused, setPaused] = useState(false);
   const [vol, setVol] = useState(100);
-  const [error, setError] = useState("");
 
   useEffect(() => {
-    let alive = true;
-    document.body.classList.add("playing"); // makes html bg transparent for the video band
+    getCurrentWindow().setTitle(item.Name ?? "Kineto").catch(() => {});
     api.playerShowHost(true).catch(() => {});
-    api
-      .playerPlay(item.Id)
-      .then((r) => setPos((r.positionTicks ?? 0) / 1e7))
-      .catch((e) => setError(String(e)));
+
+    // Seed duration from the server (authoritative) so the total is never 0:00
+    // even before/while mpv reports it.
+    if (item.RunTimeTicks) setDur(item.RunTimeTicks / 1e7);
 
     const unListen = listen<{ name: string; value: string | null }>(
       "player-event",
       (e) => {
-        if (!alive) return;
         const { name, value } = e.payload;
         if (name === "time-pos" && value) setPos(parseFloat(value));
-        else if (name === "duration" && value) setDur(parseFloat(value));
-        else if (name === "pause" && value != null) setPaused(value === "yes");
+        else if (name === "duration" && value) {
+          const d = parseFloat(value);
+          if (isFinite(d) && d > 0) setDur(d);
+        } else if (name === "pause" && value != null) setPaused(value === "yes");
       },
     );
 
-    // Report the transparent placeholder rect (CSS px → physical px).
-    const report = () => {
-      const el = hostRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
+    // Property events fire once per change and playback starts before this
+    // window mounts — backfill the current values or they stay 0:00 forever.
+    api
+      .playerGet("duration")
+      .then((v) => {
+        const d = v ? parseFloat(v) : NaN;
+        if (isFinite(d) && d > 0) setDur(d);
+      })
+      .catch(() => {});
+    api
+      .playerGet("time-pos")
+      .then((v) => {
+        const p = v ? parseFloat(v) : NaN;
+        if (isFinite(p)) setPos(p);
+      })
+      .catch(() => {});
+    api
+      .playerGet("pause")
+      .then((v) => v != null && setPaused(v === "yes"))
+      .catch(() => {});
+
+    // Video-follow loop: rAF cadence, serialized (one invoke in flight max).
+    // Never remove: it is the ONLY safe host-repositioning path (M2-12b).
+    let alive = true;
+    let busy = false;
+    const tick = () => {
+      if (!alive) return;
+      if (busy) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      busy = true;
       api
-        .playerLayout(
-          Math.round(r.left * dpr),
-          Math.round(r.top * dpr),
-          Math.round(r.width * dpr),
-          Math.round(r.height * dpr),
-        )
-        .catch(() => {});
+        .playerTrack()
+        .catch(() => {})
+        .finally(() => {
+          busy = false;
+          if (alive) requestAnimationFrame(tick);
+        });
     };
-    report();
-    const timer = setInterval(report, 250);
-    window.addEventListener("resize", report);
+    requestAnimationFrame(tick);
 
     return () => {
       alive = false;
-      document.body.classList.remove("playing");
-      clearInterval(timer);
-      window.removeEventListener("resize", report);
       unListen.then((f) => f());
-      api.playerShowHost(false).catch(() => {});
+      // Window close cleanup (stop/hide/park) is handled Rust-side.
     };
   }, [item.Id]);
-
-  function stop() {
-    api.playerStop().catch(() => {});
-    onBack();
-  }
 
   return (
     <div className="player-page">
       <div className="player-head">
-        <button className="icon-btn" onClick={stop}>
-          ←
+        <button className="icon-btn" onClick={() => getCurrentWindow().close()}>
+          ✕
         </button>
         <h2>{item.SeriesName ? `${item.SeriesName} — ${item.Name}` : item.Name}</h2>
-      </div>
-
-      <div className="video-host" ref={hostRef}>
-        {error && <div className="play-err">{error}</div>}
       </div>
 
       <div className="osc">
@@ -116,6 +131,7 @@ export function Player({ item, onBack }: { item: BaseItemDto; onBack: () => void
         <span className="time">{fmt(dur)}</span>
         <span className="vol-ico">🔊</span>
         <input
+          className="vol"
           type="range"
           min={0}
           max={100}
@@ -128,4 +144,39 @@ export function Player({ item, onBack }: { item: BaseItemDto; onBack: () => void
       </div>
     </div>
   );
+}
+
+/** Root of the separate "player" window: follows player_open commands. */
+export function PlayerWindow() {
+  const [item, setItem] = useState<BaseItemDto | null>(null);
+
+  useEffect(() => {
+    // Transparent-window chain: CSS must not paint any opaque background on
+    // html/body here, or the video popup below the window stays invisible.
+    document.documentElement.classList.add("playerwin");
+    let alive = true;
+    const load = (id: string) =>
+      api
+        .item(id)
+        .then((it) => alive && setItem(it))
+        .catch(() => {});
+    // Fresh window: Rust already started playback; pick up the pending item.
+    api
+      .playerPending()
+      .then((id) => {
+        if (id) load(id);
+      })
+      .catch(() => {});
+    // Reused window: switch when a new item is opened.
+    const un = listen<{ itemId: string }>("player-open", (e) => {
+      if (alive) load(e.payload.itemId);
+    });
+    return () => {
+      alive = false;
+      un.then((f) => f());
+    };
+  }, []);
+
+  if (!item) return <div className="player-page" />;
+  return <Player key={item.Id} item={item} />;
 }

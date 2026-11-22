@@ -103,7 +103,10 @@ pub async fn jf_items(
 }
 
 #[tauri::command]
-pub async fn jf_seasons(series_id: String, app: State<'_, AppState>) -> Result<ItemsResponse, String> {
+pub async fn jf_seasons(
+    series_id: String,
+    app: State<'_, AppState>,
+) -> Result<ItemsResponse, String> {
     let client = app.client.lock().unwrap().clone().ok_or("未登录")?;
     client.seasons(&series_id).await
 }
@@ -123,7 +126,9 @@ pub async fn jf_episodes(
     app: State<'_, AppState>,
 ) -> Result<ItemsResponse, String> {
     let client = app.client.lock().unwrap().clone().ok_or("未登录")?;
-    client.episodes(&series_id, season_id.as_deref(), start, limit).await
+    client
+        .episodes(&series_id, season_id.as_deref(), start, limit)
+        .await
 }
 
 #[tauri::command]
@@ -141,5 +146,10 @@ pub fn jf_image_url(
     app: State<'_, AppState>,
 ) -> Result<String, String> {
     let client = app.client.lock().unwrap().clone().ok_or("未登录")?;
-    Ok(client.image_url(&item_id, &image_type.unwrap_or_else(|| "Primary".into()), &tag, width))
+    Ok(client.image_url(
+        &item_id,
+        &image_type.unwrap_or_else(|| "Primary".into()),
+        &tag,
+        width,
+    ))
 }

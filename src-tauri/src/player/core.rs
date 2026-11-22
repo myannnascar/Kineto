@@ -210,8 +210,11 @@ fn pump_events(app: tauri::AppHandle, lib: Arc<MpvLib>, handle: MpvHandle) {
                 if !ev.data.is_null() {
                     let m = unsafe { &*(ev.data as *const MpvEventLogMessage) };
                     let s = |p: *mut c_char| unsafe {
-                        if p.is_null() { String::new() }
-                        else { CStr::from_ptr(p).to_string_lossy().into_owned() }
+                        if p.is_null() {
+                            String::new()
+                        } else {
+                            CStr::from_ptr(p).to_string_lossy().into_owned()
+                        }
                     };
                     eprintln!("[mpv:{}] {}", s(m.level), s(m.text));
                 }
@@ -225,7 +228,9 @@ fn pump_events(app: tauri::AppHandle, lib: Arc<MpvLib>, handle: MpvHandle) {
                     let nm = if prop.name.is_null() {
                         "<null>".to_string()
                     } else {
-                        unsafe { CStr::from_ptr(prop.name) }.to_string_lossy().into_owned()
+                        unsafe { CStr::from_ptr(prop.name) }
+                            .to_string_lossy()
+                            .into_owned()
                     };
                     eprintln!("[prop-skip] fmt={} name={nm}", prop.format);
                     continue;

@@ -18,15 +18,9 @@ Win 优先（Win11 标准，Win10 降级）的 Jellyfin 桌面播放器，macOS 
 6. 错误统一 `Result<T,String>` 中文直显。
 7. **新端点先对照官方 OpenAPI**：https://api.jellyfin.org/openapi/jellyfin-openapi-stable.json（已缓存副本：`/tmp/jfoas.json` 会话级，新会话重新下载）。
 
-## 当前焦点：M2-12 视频不显示（唯一阻塞项）
-**已确认正常**：登录/海报墙/详情页/分集列表/点击分集→player_play 成功；mpv 加载 Direct URL 成功（有声音）；进度/时长/暂停事件全部到达 UI（time-pos 实时）；mpv log 显示 `VO: [gpu] ... d3d11` 初始化成功、走 d3d11va 硬解。
-**故障**：mpv host 子窗口（WS_CHILD "KinetoMpvHost"，红色背景刷 debug）**完全不可见**——透明链已通（桌面能透过播放页），但 band 位置看不到红色 host → 说明 host 未显示（不是被遮住）。
-**已就绪未跑**：`host_debug` 命令已实现并注册（返回 host hwnd/IsWindow/visible/style/screenRect/parent）；`player_get` 可查 mpv 属性（含 window-id）。
-**下一步假设（按序）**：
- a. 跑测试序列 → `invoke('host_debug')` 看 rect 是否为 0/位置错/visible=false；`player_get('window-id')` 确认 mpv 是否真的用了 wid。
- b. 若 rect=0：前端 layout 上报链问题（`.video-host` getBoundingClientRect×dpr → player_layout → SetWindowPos）。注意窗口在用户手里是非最大化小窗。
- c. 若 rect 正常但仍不可见：试 WS_EX_NOREDIRECTIONBITMAP 去掉/或 WS_POPUP+SetParent 方案；或 mpv vo 换成 `mpv_render_context`+自绘（重方案）。
- d. 若 mpv 没用 wid（window-id 不匹配）：检查 wid option 是否在 initialize **之前**设置（代码已保证，但值格式要确认：十进制 HWND 字符串）。
+## 当前焦点：M3-1 进度上报（下一里程碑起点）
+M2 全部完成（含 M2-14 五问题修复）。播放器架构（M2-14）：视频 host = **无主 WS_POPUP，插在透明播放器窗正下方**（`track_host_below`，前端 rAF `player_track` 帧级驱动），标题/OSC 半透明叠加在画面上。
+**下一步**：M3-1。⚠️ 验证画面新认知：本机 **BitBlt(PIL)/WinRT 窗口捕获都抓不到 mpv GL 内容（全黑），连 mpv 自家窗口也黑；肉眼/用户手截屏正常**——别再拿截屏黑当根因，验收用肉眼或 mpv `screenshot` 命令。
 
 ### 可复制的自测序列（CDP，2 秒出结果）
 ```bash
@@ -41,7 +35,7 @@ python -c "from PIL import ImageGrab; ImageGrab.grab().save('.dbg/shot.png')"   
 | 里程碑 | 内容 | 状态 |
 | :-- | :-- | :-- |
 | M1 骨架 | 连接/登录/海报墙/继续观看 | ✅ |
-| M2 播放核心 | mpv 嵌入+续播+OSC+详情页导航 | 🔄 仅剩视频显示（M2-12）|
+| M2 播放核心 | mpv 嵌入+续播+OSC+详情页导航+独立播放器窗 | ✅ |
 | M3 同步与轨道 | Progress 上报/Stopped/音轨/字幕/字幕面板/连播 | ⬜ |
 | M4 打磨 | HLS 回退/快捷键/PiP/凭据管理器/安装包/移除 debug 代码 | ⬜ |
 | M5 macOS | platform/macos.rs + CI macos | ⬜ |
@@ -62,14 +56,17 @@ python -c "from PIL import ImageGrab; ImageGrab.grab().save('.dbg/shot.png')"   
 - [x] M2-10 收纳修复（CollectionType→includeItemTypes + ORG_TYPES 排除）
 - [x] M2-11 详情页（Series 季 pill+分集单行列表；Season/BoxSet→子项；网格点击一律进详情，继续观看行直接续播；RowScroller 悬停翻页按钮替代滚动条）
 - [x] M2-8b 音频播放+进度同步真机验证（破产姐妹 S2E1：有声、time-pos/duration 实时）
-- [ ] **M2-12 视频画面显示**（当前唯一阻塞，见「当前焦点」）
+- [x] M2-12 视频画面显示：根因=WebView2 合成层永远压住 WS_CHILD 子窗；host 改 owned WS_POPUP（windows.rs）+ client→screen 转换 + Moved 事件跟随（lib.rs）。验证：剧集/电影画面真机可见，拖动跟随、退出隐藏 OK
+- [x] M2-12b 最大化/还原卡死修复：根因=在窗口消息处理/过渡期对 mpv host 跨线程 SetWindowPos（Moved 事件、防抖 worker 都复现）与 mpv VO 线程 AB-BA 死锁；删除 Moved 跟随，**唯一重定位路径=前端 120ms 轮询 player_layout**（实测安全）。验证：最大化/还原/拖拽/最小化均即时返回且画面正确跟随
+- [x] M2-13 独立播放器窗口：`player_open`（建窗+居中、clamp 工作区）；SPA 按窗口 label 分流（main.tsx）；host 死自动重建（quit 旧 mpv，核心对象泄漏—仅异常路径，M4 补 mpv_terminate_destroy）。验证：开播→关→再开→最大化/还原全链路无死锁（产权交还机制已被 M2-14 废除）
+- [x] M2-14 用户 5 问题修复（用户手截屏验收：画面满窗/半透明叠加/尺寸/时长全对）：①播放不跳页（Library 不再 setDetail(null)）②窗尺寸=真实分辨率：Jellyfin12 PlaybackInfo VideoWidth=null 坑，改用 `client.video_size()`(GET Items fields=MediaStreams)，复用窗也 resize③视频画面完美内嵌：host 改无主 popup，`track_host_below` 插在播放器窗 client 区正下方（GW_HWNDNEXT 命中即跳过）+前端 rAF 帧级 `player_track`（取代 120ms player_layout）④半透明叠加 UI：播放器窗 `.transparent(true)`+`background_color(0,0,0,0)`+CSS `html.playerwin`，popup 在窗下透出；`background_throttling(Disabled)` 防最小化冻结；⑤时长 0:00 根因=duration 事件在窗口挂载前已发完：`player_get` 回填+RunTimeTicks 兜底。popup 红刷→黑刷；新增临时 `player_cmd` 诊断（M4 评估移除）；对照工具 `src-tauri/src/bin/mpvtest.rs`（Cargo.toml 加 default-run="kineto"）
 ### M3（未开始，端点已在 OpenAPI 核实）
 - [ ] M3-1 `POST /Sessions/Playing` + `/Sessions/Playing/Progress`(5s) + `/Sessions/Playing/Stopped`
 - [ ] M3-2 音轨菜单（MediaStreams Type=Audio → player_set("aid")）
 - [ ] M3-3 字幕：内嵌 sid；外挂 `GET /Videos/{id}/{ms}/Subtitles/{idx}/{ticks}/Stream.srt` → `sub-add URL`
 - [ ] M3-4 字幕调节面板（sub-delay/-font-size/-color/-border-color/-back-color/-pos）
 - [ ] M3-5 声道（audio-channels/downmix）；M3-6 连播（eof-reached→NextUp/下一集）
-### M4：HLS 回退 / 快捷键 / PiP / token 入 Windows 凭据管理器 / release 打包(换小 dll) / **移除调试残留**（红色背景刷、[pump]/[ev]/[prop-skip]/[mpv:] eprintln、request_log_messages("status")）
+### M4：HLS 回退 / 快捷键 / PiP / token 入 Windows 凭据管理器 / release 打包(换小 dll) / **移除调试残留**（红色背景刷、[pump]/[ev]/[prop-skip]/[mpv:] eprintln、request_log_messages("status")）/ 补 mpv_terminate_destroy（host 重建路径目前泄漏旧 mpv 核心）
 ### M5：macos.rs 填充 + CI
 
 ## 已知坑（勿重复踩）
@@ -80,6 +77,15 @@ python -c "from PIL import ImageGrab; ImageGrab.grab().save('.dbg/shot.png')"   
 - 视频 host 必须 UI 线程创建（消息队列亲和）；setup 里已建
 - **透明链三件套**（缺一不可）：tauri.conf transparent:true + webview set_background_color(Some(Color(0,0,0,0))) + 播放时 body.playing 背景透明；仅 CSS 透明 div 无效（父级/body 会画背景）
 - WebView2 **CDP 截图返回旧帧不可用**；真实画面用 PIL ImageGrab 桌面截屏
+- **WebView2 下任何 WS_CHILD 原生视频窗都不可见**（DirectComposition 视觉层压制子 HWND，与 z-order 无关）；必须用 owned WS_POPUP 顶层窗当 mpv wid 宿主。副作用：band 区域点击被 popup 截获（碰不到 webview）；M4 若要视频内交互需转发或改 mpv input
+- mpv wid 嵌入模式：`window-id` 属性返回 mpv 自建的 'mpv' 类子窗 hwnd（≠ 传入 wid）属正常，勿误判为未嵌入
+- **（M2-14 已废 owned 架构）** host 现无主：关窗只 hide+park，不会随窗销毁；旧的 GWLP_HWNDPARENT 产权交还/set_host_owner 已删
+- **WebviewWindowBuilder.additional_browser_args 禁用**：新建窗 build 后 hwnd() 报 "the underlying handle is not available"（与透明/background_color 无关，就是它）；要禁后台节流用 `.background_throttling(BackgroundThrottlingPolicy::Disabled)`
+- **Jellyfin 12：PlaybackInfo.MediaSources[].VideoWidth/Height 全 null**（curl 实测）；真实分辨率取 `GET /Items/{id}?fields=MediaSources,MediaStreams` → MediaStreams[Type=Video].Width/Height
+- **播放器窗挂载晚于 loadfile：mpv 属性事件（duration 等）会丢**，必须挂载时 `player_get` 回填；另用 item.RunTimeTicks 兜底显示
+- **截屏验证黑屏陷阱**：PIL BitBlt/WinRT Graphics.Capture 都抓不到 mpv GL 窗口内容（连 mpv 自家窗也黑）；mpv `screenshot` 命令存盘帧可验证渲染链；肉眼/用户截图工具才可信；独立对照可跑 `src-tauri\target\debug\mpvtest.exe`
+- **对 mpv host popup 的 SetWindowPos 只能在窗口静态期从命令/前端线程调（SWP_ASYNCWINDOWPOS）**；Moved 事件/最大化过渡期碰 popup = UI 线程 vs mpv VO 线程 AB-BA 死锁（症状：ShowWindow 阻塞、窗口全透/白、CDP 失联但 mpv 仍在跑）；重定位只走前端轮询
+- 测试环境坑：冻结的 kineto 残留 msedgewebview2 僵尸占 9222（/json/list 返旧页假数据）；本机 strata-desktop 也是 Tauri Window 类（窗口匹配要按 PID 过滤）；测试前先 taskkill kineto；python ShowWindow/SetWindowPos 对死锁 UI 线程会同步阻塞（用 timeout+另进程探活）
 - curl HEAD 已验证 Direct stream URL 正常（200 video/x-matroska）
 - CDP 注入 eval 的页面操作要**单表达式原子化**（多次调用间可能撞上 HMR 重载丢状态）
 - py7zr 不支持 BCJ2 → 用 7-Zip；Windows tar 是 GNU 不支持 7z

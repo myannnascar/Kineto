@@ -1,5 +1,6 @@
 [package]
 name = "kineto"
+default-run = "kineto"
 version = "0.1.0"
 description = "Jellyfin desktop player (mpv core) for Windows, macOS later"
 authors = ["Kineto"]

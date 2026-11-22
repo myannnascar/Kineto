@@ -26,14 +26,15 @@ export const api = {
   resume: (limit = 20) => invoke<ItemsResponse>("jf_resume", { limit }),
   imageUrl: (itemId: string, tag: string, width = 400, imageType?: string) =>
     invoke<string>("jf_image_url", { itemId, tag, width, imageType }),
-  playerPlay: (itemId: string) =>
-    invoke<{ positionTicks: number }>("player_play", { itemId }),
+  playerOpen: (itemId: string) =>
+    invoke<{ positionTicks: number }>("player_open", { itemId }),
+  playerPending: () => invoke<string | null>("player_pending"),
   playerSetPause: (pause: boolean) => invoke<void>("player_set_pause", { pause }),
   playerSeek: (seconds: number) => invoke<void>("player_seek", { seconds }),
   playerSetVolume: (volume: number) => invoke<void>("player_set_volume", { volume }),
   playerStop: () => invoke<void>("player_stop"),
   playerSet: (key: string, value: string) => invoke<void>("player_set", { key, value }),
-  playerLayout: (x: number, y: number, w: number, h: number) =>
-    invoke<void>("player_layout", { x, y, w, h }),
+  playerGet: (key: string) => invoke<string | null>("player_get", { key }),
+  playerTrack: () => invoke<void>("player_track"),
   playerShowHost: (show: boolean) => invoke<void>("player_show_host", { show }),
 };
