@@ -60,6 +60,7 @@ python -c "from PIL import ImageGrab; ImageGrab.grab().save('.dbg/shot.png')"   
 - [x] M2-12b 最大化/还原卡死修复：根因=在窗口消息处理/过渡期对 mpv host 跨线程 SetWindowPos（Moved 事件、防抖 worker 都复现）与 mpv VO 线程 AB-BA 死锁；删除 Moved 跟随，**唯一重定位路径=前端 120ms 轮询 player_layout**（实测安全）。验证：最大化/还原/拖拽/最小化均即时返回且画面正确跟随
 - [x] M2-13 独立播放器窗口：`player_open`（建窗+居中、clamp 工作区）；SPA 按窗口 label 分流（main.tsx）；host 死自动重建（quit 旧 mpv，核心对象泄漏—仅异常路径，M4 补 mpv_terminate_destroy）。验证：开播→关→再开→最大化/还原全链路无死锁（产权交还机制已被 M2-14 废除）
 - [x] M2-14 用户 5 问题修复（用户手截屏验收：画面满窗/半透明叠加/尺寸/时长全对）：①播放不跳页（Library 不再 setDetail(null)）②窗尺寸=真实分辨率：Jellyfin12 PlaybackInfo VideoWidth=null 坑，改用 `client.video_size()`(GET Items fields=MediaStreams)，复用窗也 resize③视频画面完美内嵌：host 改无主 popup，`track_host_below` 插在播放器窗 client 区正下方（GW_HWNDNEXT 命中即跳过）+前端 rAF 帧级 `player_track`（取代 120ms player_layout）④半透明叠加 UI：播放器窗 `.transparent(true)`+`background_color(0,0,0,0)`+CSS `html.playerwin`，popup 在窗下透出；`background_throttling(Disabled)` 防最小化冻结；⑤时长 0:00 根因=duration 事件在窗口挂载前已发完：`player_get` 回填+RunTimeTicks 兜底。popup 红刷→黑刷；新增临时 `player_cmd` 诊断（M4 评估移除）；对照工具 `src-tauri/src/bin/mpvtest.rs`（Cargo.toml 加 default-run="kineto"）
+- [x] M2-15 控制条自动隐藏（用户回归 1-4 全过后新增需求）：鼠标静置 3s → 标题/OSC 淡出（.player-page.idle，transition .35s，pointer-events:none）；mousemove/keydown 淡回；暂停或悬停在条上/拖动中不隐藏；CDP Input.dispatchMouseEvent 自测 idle↔active 正常；WinRT 整屏捕获图已见无控制条的纯净画面
 ### M3（未开始，端点已在 OpenAPI 核实）
 - [ ] M3-1 `POST /Sessions/Playing` + `/Sessions/Playing/Progress`(5s) + `/Sessions/Playing/Stopped`
 - [ ] M3-2 音轨菜单（MediaStreams Type=Audio → player_set("aid")）
@@ -83,7 +84,7 @@ python -c "from PIL import ImageGrab; ImageGrab.grab().save('.dbg/shot.png')"   
 - **WebviewWindowBuilder.additional_browser_args 禁用**：新建窗 build 后 hwnd() 报 "the underlying handle is not available"（与透明/background_color 无关，就是它）；要禁后台节流用 `.background_throttling(BackgroundThrottlingPolicy::Disabled)`
 - **Jellyfin 12：PlaybackInfo.MediaSources[].VideoWidth/Height 全 null**（curl 实测）；真实分辨率取 `GET /Items/{id}?fields=MediaSources,MediaStreams` → MediaStreams[Type=Video].Width/Height
 - **播放器窗挂载晚于 loadfile：mpv 属性事件（duration 等）会丢**，必须挂载时 `player_get` 回填；另用 item.RunTimeTicks 兜底显示
-- **截屏验证黑屏陷阱**：PIL BitBlt/WinRT Graphics.Capture 都抓不到 mpv GL 窗口内容（连 mpv 自家窗也黑）；mpv `screenshot` 命令存盘帧可验证渲染链；肉眼/用户截图工具才可信；独立对照可跑 `src-tauri\target\debug\mpvtest.exe`
+- **截屏验证黑屏陷阱**：PIL BitBlt/WinRT **窗口**捕获都抓不到 mpv GL 内容（连 mpv 自家窗也黑）；但 WinRT **整屏**捕获可抓到（`pip install windows-capture`，`WindowsCapture(monitor_index=1)` 存帧即可自动化验收，用户 Win+Shift+S 同理）；mpv `screenshot` 命令存盘帧可验渲染链；独立对照可跑 `src-tauri\target\debug\mpvtest.exe`
 - **对 mpv host popup 的 SetWindowPos 只能在窗口静态期从命令/前端线程调（SWP_ASYNCWINDOWPOS）**；Moved 事件/最大化过渡期碰 popup = UI 线程 vs mpv VO 线程 AB-BA 死锁（症状：ShowWindow 阻塞、窗口全透/白、CDP 失联但 mpv 仍在跑）；重定位只走前端轮询
 - 测试环境坑：冻结的 kineto 残留 msedgewebview2 僵尸占 9222（/json/list 返旧页假数据）；本机 strata-desktop 也是 Tauri Window 类（窗口匹配要按 PID 过滤）；测试前先 taskkill kineto；python ShowWindow/SetWindowPos 对死锁 UI 线程会同步阻塞（用 timeout+另进程探活）
 - curl HEAD 已验证 Direct stream URL 正常（200 video/x-matroska）
