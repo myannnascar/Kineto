@@ -140,7 +140,14 @@ function Player({ item }: { item: BaseItemDto }) {
   }, [item.Id]);
 
   return (
-    <div className={idle ? "player-page idle" : "player-page"}>
+    <div
+      className={idle ? "player-page idle" : "player-page"}
+      onClick={(e) => {
+        // Click on the video area toggles play/pause; bar clicks ignored.
+        if ((e.target as Element).closest?.(".player-head,.osc")) return;
+        api.playerSetPause(!paused).catch(() => {});
+      }}
+    >
       <div className="player-head">
         <button className="icon-btn" onClick={() => getCurrentWindow().close()}>
           ✕
