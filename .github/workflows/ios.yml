@@ -15,6 +15,7 @@ jobs:
 
       - name: Verify Xcode 27.2 toolchain (arm64)
         run: |
+          sudo xcode-select -s /Applications/Xcode_27.2.app
           xcodebuild -version
           swift --version
           uname -m

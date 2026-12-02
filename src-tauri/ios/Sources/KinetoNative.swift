@@ -24,14 +24,14 @@ private final class KinetoNative: NSObject, WKScriptMessageHandler {
   private var installed = false
 
   nonisolated func userContentController(
-    _ userContentController: WKWebViewConfiguration,
+    _ userContentController: WKUserContentController,
     didReceive message: WKScriptMessage
   ) {
     Task { @MainActor in self.handle(message) }
   }
 
   @MainActor
-  private func scheduleInstall(_ attempt: Int = 0) {
+  func scheduleInstall(_ attempt: Int = 0) {
     if installed { return }
     if let window = Self.keyWindow(), let webview = Self.findWebView(in: window) {
       webview.configuration.userContentController.add(self, name: "kinetoNative")
