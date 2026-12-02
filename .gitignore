@@ -15,4 +15,4 @@ releases/
 /.codebuddy/
 /.workbuddy/
 /--help
-/.tmp_space_test/
+/.tmp_space_test
