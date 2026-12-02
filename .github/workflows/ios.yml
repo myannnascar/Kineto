@@ -11,6 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Select Xcode 26.3
+        run: |
+          if ls -d /Applications/Xcode_26*.app >/dev/null 2>&1; then
+            sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | tail -1)"
+          fi
+          xcodebuild -version
+
       - uses: pnpm/action-setup@v4
         with:
           version: 12.23.0
@@ -26,15 +33,14 @@ jobs:
       - name: Rust iOS target
         run: rustup target add aarch64-apple-ios
 
-      - name: Download libmpv XCFramework
-        run: |
-          mkdir -p src-tauri/ios
-          curl -fL -o libmpv.xcframework.zip \
-            "https://github.com/LePips/MPVUI/releases/download/0.11.0/Libmpv.xcframework.zip"
-          unzip -q -o libmpv.xcframework.zip -d src-tauri/ios
-
       - name: Tauri iOS init
         run: pnpm exec tauri ios init --ci --skip-targets-install
+
+      - name: Install native MPVUI bridge
+        run: |
+          cp src-tauri/ios/Sources/KinetoNative.swift src-tauri/gen/apple/Sources/kineto/
+          cp src-tauri/ios/Sources/main.mm src-tauri/gen/apple/Sources/kineto/main.mm
+          xcodegen generate --spec src-tauri/gen/apple/project.yml
 
       - name: Tauri iOS build
         run: |

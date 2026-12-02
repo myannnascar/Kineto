@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 #[cfg(target_os = "ios")]
-mod apple;
+pub mod apple;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]

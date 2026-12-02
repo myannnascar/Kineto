@@ -54,6 +54,10 @@
         ],
         "compression": "lzma"
       }
+    },
+    "ios": {
+      "minimumSystemVersion": "18.0",
+      "template": "ios/project.yml"
     }
   }
 }

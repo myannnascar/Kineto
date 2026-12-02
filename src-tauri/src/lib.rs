@@ -152,6 +152,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             platform::platform_info,
             platform::host_debug,
+            #[cfg(target_os = "ios")]
+            platform::apple::ios_stream_url,
+            #[cfg(target_os = "ios")]
+            platform::apple::ios_player_progress,
+            #[cfg(target_os = "ios")]
+            platform::apple::ios_player_stop,
             jellyfin::commands::jf_probe_server,
             jellyfin::commands::jf_get_insecure,
             jellyfin::commands::jf_servers,

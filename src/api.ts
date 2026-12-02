@@ -69,4 +69,12 @@ export const api = {
   /** M21-9: park the popup and minimize in ONE round trip (no frozen frame,
    *  no full-size video flash over the desktop). */
   playerMinimize: () => invoke<void>("player_minimize"),
+  /** iOS PoC: server-authoritative stream URL + resume point for the native bridge. */
+  iosStreamUrl: (itemId: string) =>
+    invoke<{ url: string; startSeconds: number; subtitleUrl: string | null }>(
+      "ios_stream_url",
+      { itemId },
+    ),
+  iosProgress: (seconds: number) => invoke<void>("ios_player_progress", { seconds }),
+  iosStopSession: (seconds: number) => invoke<void>("ios_player_stop", { seconds }),
 };
