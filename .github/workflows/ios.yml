@@ -48,13 +48,13 @@ jobs:
           pnpm exec tauri ios build --no-sign 2>&1 | tee ios-build.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
-            echo "::group::iOS build log tail"
-            tail -n 80 ios-build.log
-            echo "::endgroup::"
-            while IFS= read -r line; do
-              escaped=$(printf '%s' "$line" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/\n/%0A/g')
-              echo "::error title=iOS build::$escaped"
-            done < <(grep -iE 'error:|failed|not found|no such' ios-build.log | tail -n 15)
+            {
+              echo "## iOS build failed"
+              echo ""
+              echo '```text'
+              tail -n 120 ios-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$code"
 
@@ -68,6 +68,7 @@ jobs:
 
       - name: Publish error log to temp branch
         if: failure()
+        continue-on-error: true
         run: |
           git config user.name "CI"
           git config user.email "ci@users.noreply.github.com"
