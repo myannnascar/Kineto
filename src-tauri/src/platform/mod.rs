@@ -248,6 +248,6 @@ pub fn host_debug(state: tauri::State<'_, crate::AppState>) -> Result<serde_json
     }
     #[cfg(not(windows))]
     {
-        serde_json::json!({ "host": host, "platform": platform_name() })
+        Ok(serde_json::json!({ "host": host, "platform": platform_name() }))
     }
 }

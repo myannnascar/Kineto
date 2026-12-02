@@ -163,36 +163,45 @@ pub async fn player_open(
             if cur.width != want.0 || cur.height != want.1 {
                 // A maximized OR fullscreen frameless window ignores
                 // set_size; leave both states before resizing.
-                if w.is_maximized().unwrap_or(false) {
-                    let _ = w.unmaximize();
-                }
-                if w.is_fullscreen().unwrap_or(false) {
-                    let _ = w.set_fullscreen(false);
+                // M26: these desktop window state APIs do not exist on iOS.
+                #[cfg(not(target_os = "ios"))]
+                {
+                    if w.is_maximized().unwrap_or(false) {
+                        let _ = w.unmaximize();
+                    }
+                    if w.is_fullscreen().unwrap_or(false) {
+                        let _ = w.set_fullscreen(false);
+                    }
                 }
                 let _ = w.set_size(tauri::PhysicalSize::new(want.0, want.1));
+                #[cfg(not(target_os = "ios"))]
                 let _ = w.center();
             }
             w
         }
-        None => WebviewWindowBuilder::new(&app, "player", WebviewUrl::App("index.html".into()))
-            .title("Kineto")
-            // Frameless: the player draws its own floating min/max/close
-            // buttons (top-right, same style as the OSC) and the head strip
-            // is the drag handle (frontend calls startDragging).
-            .decorations(false)
-            .inner_size(w_l, h_l)
-            .center()
-            .transparent(true)
-            .background_color(Color(0, 0, 0, 0))
-            // Keep the rAF player_track loop at full rate even minimized,
-            // otherwise the host popup would freeze on screen.
-            .background_throttling(BackgroundThrottlingPolicy::Disabled)
-            // M24: create hidden so our style/DWM recipe is applied BEFORE
-            // DWM ever renders this window's frame — the caption metrics are
-            // decided at first paint and survive a later style change.
-            .visible(false)
-            .build()
-            .map_err(|e| e.to_string())?,
+        None => {
+            let builder = WebviewWindowBuilder::new(&app, "player", WebviewUrl::App("index.html".into()))
+                .title("Kineto")
+                // Frameless: the player draws its own floating min/max/close
+                // buttons (top-right, same style as the OSC) and the head strip
+                // is the drag handle (frontend calls startDragging).
+                // M26: `decorations` is desktop-only; iOS is always fullscreen.
+                .inner_size(w_l, h_l);
+            #[cfg(not(target_os = "ios"))]
+            let builder = builder.decorations(false).center();
+            builder
+                .transparent(true)
+                .background_color(Color(0, 0, 0, 0))
+                // Keep the rAF player_track loop at full rate even minimized,
+                // otherwise the host popup would freeze on screen.
+                .background_throttling(BackgroundThrottlingPolicy::Disabled)
+                // M24: create hidden so our style/DWM recipe is applied BEFORE
+                // DWM ever renders this window's frame — the caption metrics are
+                // decided at first paint and survive a later style change.
+                .visible(false)
+                .build()
+                .map_err(|e| e.to_string())?
+        }
     };
 
     // If the host popup was destroyed with an earlier window (force-destroy
@@ -238,6 +247,7 @@ pub async fn player_open(
             (w_l * scale) as u32,
             (h_l * scale) as u32,
         ));
+        #[cfg(not(target_os = "ios"))]
         let _ = win.center();
     }
 
@@ -950,7 +960,15 @@ pub fn player_minimize(window: tauri::Window, state: State<'_, AppState>) -> Res
         anim.minimized = true;
         anim.frontend_overlay = true;
     }
-    window.minimize().map_err(|e| e.to_string())
+    #[cfg(not(target_os = "ios"))]
+    {
+        window.minimize().map_err(|e| e.to_string())
+    }
+    #[cfg(target_os = "ios")]
+    {
+        let _ = window;
+        Ok(())
+    }
 }
 
 #[tauri::command]

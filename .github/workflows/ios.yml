@@ -1,4 +1,4 @@
-name: iOS PoC scaffold
+name: iOS PoC build
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     branches: [feature/ios]
 
 jobs:
-  scaffold:
+  build:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,9 +36,23 @@ jobs:
       - name: Tauri iOS init
         run: pnpm exec tauri ios init --ci --skip-targets-install
 
-      - name: Upload Xcode project artifact
+      - name: Tauri iOS build
+        run: |
+          set -o pipefail
+          pnpm exec tauri ios build --no-sign 2>&1 | tee ios-build.log
+
+      - name: Upload build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: kineto-ios-gen
-          path: src-tauri/gen/apple
-          if-no-files-found: error
+          name: ios-build-log
+          path: ios-build.log
+          if-no-files-found: ignore
+
+      - name: Upload IPA artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kineto-ios-poc
+          path: src-tauri/gen/apple/build/arm64/*.ipa
+          if-no-files-found: warn
