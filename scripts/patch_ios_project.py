@@ -13,8 +13,7 @@ from pathlib import Path
 SPEC = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("src-tauri/gen/apple/project.yml")
 MPVUI_PACKAGE = """packages:
   MPVUI:
-    url: https://github.com/LePips/MPVUI
-    exactVersion: 0.11.0
+    path: ../../../vendor/MPVUI
 
 """
 PACKAGE_DEPENDENCY = """      - package: MPVUI

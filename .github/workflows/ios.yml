@@ -33,6 +33,13 @@ jobs:
       - name: Rust iOS target
         run: rustup target add aarch64-apple-ios
 
+      - name: Fetch MPVUI 0.11.0 source
+        run: |
+          curl -fL -o mpvui.tar.gz https://github.com/LePips/MPVUI/archive/refs/tags/0.11.0.tar.gz
+          mkdir -p vendor/MPVUI
+          tar xzf mpvui.tar.gz -C vendor/MPVUI --strip-components=1
+          python3 scripts/patch_mpvui_manifest.py vendor/MPVUI/Package.swift
+
       - name: Tauri iOS init
         run: pnpm exec tauri ios init --ci --skip-targets-install
 
