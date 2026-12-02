@@ -38,6 +38,7 @@ jobs:
 
       - name: Install native MPVUI bridge
         run: |
+          python3 scripts/patch_ios_project.py
           cp src-tauri/ios/Sources/KinetoNative.swift src-tauri/gen/apple/Sources/kineto/
           cp src-tauri/ios/Sources/main.mm src-tauri/gen/apple/Sources/kineto/main.mm
           xcodegen generate --spec src-tauri/gen/apple/project.yml

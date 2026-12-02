@@ -56,8 +56,7 @@
       }
     },
     "iOS": {
-      "minimumSystemVersion": "18.0",
-      "template": "src-tauri/ios/project.yml"
+      "minimumSystemVersion": "18.0"
     }
   }
 }
