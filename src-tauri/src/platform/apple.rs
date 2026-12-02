@@ -56,7 +56,7 @@ pub async fn ios_stream_url(
     let info = client.playback_info(&item_id).await?;
     let source_id = info
         .get("MediaSources")
-        .and_then(Value::get(0))
+        .and_then(|sources| sources.get(0))
         .and_then(|source| source.get("Id"))
         .and_then(Value::as_str)
         .ok_or_else(|| "找不到可播放的媒体源".to_string())?
