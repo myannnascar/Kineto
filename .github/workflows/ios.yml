@@ -1,19 +1,13 @@
-name: iOS PoC build
+name: iOS PoC scaffold
 
 on:
   workflow_dispatch:
   push:
     branches: [feature/ios]
 
-permissions:
-  contents: write
-
 jobs:
-  build:
+  scaffold:
     runs-on: macos-latest
-    env:
-      MPVUI_VERSION: 0.11.0
-      XCFW_DIR: src-tauri/ios/Libmpv.xcframework
     steps:
       - uses: actions/checkout@v4
 
@@ -36,52 +30,15 @@ jobs:
         run: |
           mkdir -p src-tauri/ios
           curl -fL -o libmpv.xcframework.zip \
-            "https://github.com/LePips/MPVUI/releases/download/${MPVUI_VERSION}/Libmpv.xcframework.zip"
+            "https://github.com/LePips/MPVUI/releases/download/0.11.0/Libmpv.xcframework.zip"
           unzip -q -o libmpv.xcframework.zip -d src-tauri/ios
 
       - name: Tauri iOS init
         run: pnpm exec tauri ios init --ci --skip-targets-install
 
-      - name: Tauri iOS build
-        run: |
-          set -o pipefail
-          pnpm exec tauri ios build --no-sign 2>&1 | tee ios-build.log
-          code=${PIPESTATUS[0]}
-          if [ "$code" -ne 0 ]; then
-            {
-              echo "## iOS build failed"
-              echo ""
-              echo '```text'
-              tail -n 120 ios-build.log
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit "$code"
-
-      - name: Upload build log
-        if: always()
+      - name: Upload Xcode project artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ios-build-log
-          path: ios-build.log
-          if-no-files-found: ignore
-
-      - name: Publish error log to temp branch
-        if: failure()
-        continue-on-error: true
-        run: |
-          git config user.name "CI"
-          git config user.email "ci@users.noreply.github.com"
-          tail -n 120 ios-build.log > ci-error.txt
-          git add -f ci-error.txt
-          git commit -m "ci error log [skip ci]"
-          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
-          git push -f origin HEAD:ci-error-log
-
-      - name: Upload IPA artifact
-        if: success()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kineto-ios-poc
-          path: src-tauri/gen/apple/build/arm64/*.ipa
-          if-no-files-found: warn
+          name: kineto-ios-gen
+          path: src-tauri/gen/apple
+          if-no-files-found: error
