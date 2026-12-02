@@ -63,6 +63,16 @@ jobs:
           path: ios-build.log
           if-no-files-found: ignore
 
+      - name: Publish error log to temp branch
+        if: failure()
+        run: |
+          git config user.name "CI"
+          git config user.email "ci@users.noreply.github.com"
+          tail -n 120 ios-build.log > ci-error.txt
+          git add -f ci-error.txt
+          git commit -m "ci error log [skip ci]"
+          git push origin HEAD:ci-error-log
+
       - name: Upload IPA artifact
         if: success()
         uses: actions/upload-artifact@v4
