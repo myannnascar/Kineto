@@ -1,15 +1,14 @@
 // Standalone control experiment: plain Win32 window + libmpv embed.
 // Double-click safe: resolves dll/url relative to the exe.
+use libloading::Library;
 use std::ffi::c_void;
-use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DispatchMessageW, PeekMessageW, RegisterClassExW,
-    TranslateMessage, WS_OVERLAPPEDWINDOW, WNDCLASSEXW, CS_OWNDC, MSG, PM_REMOVE, SW_SHOW,
-    ShowWindow,
+    CS_OWNDC, CreateWindowExW, DefWindowProcW, DispatchMessageW, MSG, PM_REMOVE, PeekMessageW,
+    RegisterClassExW, SW_SHOW, ShowWindow, TranslateMessage, WNDCLASSEXW, WS_OVERLAPPEDWINDOW,
 };
-use libloading::Library;
+use windows::core::{PCWSTR, w};
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     unsafe { DefWindowProcW(h, m, w, l) }
@@ -75,7 +74,11 @@ fn main() {
             .or_else(|_| std::fs::read_to_string("../.dbg/streamurl.txt"))
             .unwrap();
         let url = cs(url.trim());
-        let args = [b"loadfile\0".as_ptr() as *const i8, url.as_ptr(), std::ptr::null()];
+        let args = [
+            b"loadfile\0".as_ptr() as *const i8,
+            url.as_ptr(),
+            std::ptr::null(),
+        ];
         cmd(m, args.as_ptr());
         println!("playing ~30s - LOOK AT THE WINDOW");
         let t0 = std::time::Instant::now();

@@ -3,3 +3,16 @@
 /src-tauri/target
 *.log
 .dbg/
+
+releases/
+/tmp/
+
+# Local agent docs / IDE state — kept locally, never published
+/AGENTS.md
+/APPLE_DESIGN_STANDARD.md
+/PROJECT_STATE.md
+**/SPEC.md
+/.codebuddy/
+/.workbuddy/
+/--help
+/.tmp_space_test/

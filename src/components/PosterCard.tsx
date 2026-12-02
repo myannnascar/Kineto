@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { effectiveUserData, useSessionOverride } from "../sessionBus";
 import type { BaseItemDto } from "../types";
+import { displayTitle, episodeLine } from "../display";
 
 /** Poster card. Aspect ratio & Type come from server fields, no local guess. */
 export function PosterCard({
@@ -14,6 +16,8 @@ export function PosterCard({
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const tag = item.ImageTags?.Primary;
+  // Live playback state reported by the Rust session module.
+  const ud = effectiveUserData(item.UserData, useSessionOverride(item.Id));
 
   useEffect(() => {
     if (!tag) return;
@@ -21,8 +25,8 @@ export function PosterCard({
   }, [item.Id, tag, wide]);
 
   const progress =
-    item.UserData?.PlaybackPositionTicks && item.UserData.PlaybackPositionTicks > 0
-      ? Math.min(100, (item.UserData.PlaybackPositionTicks / 10_000_000 / ((item.RunTimeTicks ?? 0) / 10_000_000)) * 100)
+    ud?.PlaybackPositionTicks && ud.PlaybackPositionTicks > 0
+      ? Math.min(100, (ud.PlaybackPositionTicks / 10_000_000 / ((item.RunTimeTicks ?? 0) / 10_000_000)) * 100)
       : 0;
 
   return (
@@ -33,18 +37,21 @@ export function PosterCard({
         ) : (
           <div className="poster-ph">{item.Name.slice(0, 1)}</div>
         )}
-        {item.UserData?.Played && <div className="played-dot" title="已观看" />}
+        {ud?.Played ? (
+          <div className="played-badge" title="已观看">✓</div>
+        ) : null}
         {progress > 0 && (
           <div className="progress">
             <div style={{ width: `${progress}%` }} />
           </div>
         )}
+        {wide && <div className="play-badge" aria-hidden>▶</div>}
       </div>
-      <div className="card-title">{item.Name}</div>
+      <div className="card-title">{displayTitle(item)}</div>
       <div className="card-sub">
-        {item.ProductionYear ?? ""}
-        {item.SeriesName ? ` · ${item.SeriesName}` : ""}
-        {item.CommunityRating ? ` · ★${item.CommunityRating.toFixed(1)}` : ""}
+        {wide && item.Type === "Episode"
+          ? episodeLine(item)
+          : `${item.ProductionYear ?? ""}${item.SeriesName ? ` · ${item.SeriesName}` : ""}${item.CommunityRating ? ` · ★${item.CommunityRating.toFixed(1)}` : ""}`}
       </div>
     </div>
   );

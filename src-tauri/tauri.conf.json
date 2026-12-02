@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Kineto",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "identifier": "app.kineto.player",
   "build": {
     "beforeDevCommand": "pnpm dev",
@@ -27,14 +27,33 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
-    "resources": ["resources/libmpv-2.dll"],
+    "targets": [
+      "nsis"
+    ],
+    "resources": [
+      "resources/libmpv-2.dll"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "Kineto",
+    "copyright": "Copyright (c) 2026 Kineto",
+    "category": "Entertainment",
+    "shortDescription": "Jellyfin 桌面播放器（mpv 核心）",
+    "longDescription": "Kineto：Windows 上的 Jellyfin 桌面播放器。mpv 播放核心（硬解/音轨/字幕/字幕调节）、服务器权威进度同步、macOS 风格界面。",
+    "license": "MIT",
+    "windows": {
+      "nsis": {
+        "languages": [
+          "SimpChinese",
+          "English"
+        ],
+        "compression": "lzma"
+      }
+    }
   }
 }

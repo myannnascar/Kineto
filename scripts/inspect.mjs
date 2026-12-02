@@ -8,10 +8,13 @@ import fs from "node:fs";
 
 const mode = process.argv[2] || "shot";
 
-const targets = await (await fetch("http://127.0.0.1:9222/json/list")).json();
-const page = targets.find((t) => t.type === "page");
+const PORT = process.env.CDP_PORT || "9322";
+const targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
+// PAGE_INDEX picks among multiple windows (0 = main, 1 = player window, ...).
+const pages = targets.filter((t) => t.type === "page");
+const page = pages[Number(process.env.PAGE_INDEX || 0)];
 if (!page) {
-  console.error("未找到应用页面（app 是否在运行？dev 需带 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222）");
+  console.error("未找到应用页面（app 是否在运行？dev 需带 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9322）");
   process.exit(1);
 }
 const client = await CDP({ target: page.webSocketDebuggerUrl });

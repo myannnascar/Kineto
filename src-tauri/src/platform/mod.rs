@@ -12,12 +12,11 @@ mod windows;
 
 #[derive(Clone, Copy, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
-#[allow(dead_code)] // Mica/Vibrancy used by Win11-alt & macOS(M5)
+#[allow(dead_code)] // Mica reserved for a Win11-alt theme; Vibrancy = macOS (M5)
 pub enum WindowEffect {
-    Acrylic,  // Win11
+    Acrylic,  // Win11 (铁律 9：Win11 only，无 Win10 降级)
     Mica,     // Win11 alt
     Vibrancy, // macOS
-    None,     // Win10 / fallback
 }
 
 pub trait Platform {
@@ -32,20 +31,6 @@ pub trait Platform {
 pub use macos::MacOsPlatform as Current;
 #[cfg(windows)]
 pub use windows::WindowsPlatform as Current;
-#[cfg(not(any(windows, target_os = "macos")))]
-pub struct Current;
-#[cfg(not(any(windows, target_os = "macos")))]
-impl Platform for Current {
-    fn device_name() -> &'static str {
-        "Desktop"
-    }
-    fn platform_name() -> &'static str {
-        "linux"
-    }
-    fn window_effect() -> WindowEffect {
-        WindowEffect::None
-    }
-}
 
 pub fn device_name() -> &'static str {
     Current::device_name()
@@ -124,6 +109,16 @@ pub fn host_alive(host: isize) -> bool {
     }
 }
 
+/// Topmost band on/off for the host popup (PiP, M4-4).
+pub fn set_host_topmost(host: isize, on: bool) {
+    #[cfg(windows)]
+    windows::set_host_topmost(host, on);
+    #[cfg(not(windows))]
+    {
+        let _ = (host, on);
+    }
+}
+
 pub fn set_host_visible(host: isize, visible: bool) {
     #[cfg(windows)]
     windows::set_host_visible(host, visible);
@@ -133,13 +128,119 @@ pub fn set_host_visible(host: isize, visible: bool) {
     }
 }
 
+/// Whether a window is minimized (iconic). macOS returns false (M5 stub).
+pub fn is_iconic(hwnd: isize) -> bool {
+    #[cfg(windows)]
+    {
+        windows::is_iconic(hwnd)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+        false
+    }
+}
+
+/// Kill Win11's 1px window border / rounded corners (M21-9) — the video fills
+/// the whole window rect, so that light border line shows up over the picture.
+pub fn hide_window_border(hwnd: isize) {
+    #[cfg(windows)]
+    windows::hide_window_border(hwnd);
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+    }
+}
+
+/// M22: collapse the invisible non-client frame so client == window rect —
+/// webview overlay and mpv popup then share one exact rect (no edge seam).
+pub fn collapse_nc_frame(hwnd: isize) {
+    #[cfg(windows)]
+    windows::collapse_nc_frame(hwnd);
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+    }
+}
+
+/// Move the video popup off every monitor while it must stay invisible (M21-8)
+/// — hiding it stalls mpv's swapchain and blacks the picture ~200ms on restore.
+pub fn stash_host(host: isize) {
+    #[cfg(windows)]
+    windows::stash_host(host);
+    #[cfg(not(windows))]
+    {
+        let _ = host;
+    }
+}
+
+/// Turn off DWM's minimize/restore animation for a window (M21-4: the frontend
+/// animates picture+OSC itself). No-op on non-Windows.
+pub fn disable_dwm_transitions(hwnd: isize) {
+    #[cfg(windows)]
+    windows::disable_dwm_transitions(hwnd);
+    #[cfg(not(windows))]
+    {
+        let _ = hwnd;
+    }
+}
+
+// ---- Secret vault (M4-2) -------------------------------------------------
+// The Jellyfin access token must not live as plain JSON in the config file.
+// Windows: Credential Manager (generic credential). macOS Keychain plugs in at
+// M5. Callers get `false`/`None` when no vault exists on this platform and are
+// expected to fall back to their own storage rather than lose the login.
+
+/// Store (or overwrite) the secret for `target`.
+pub fn credential_store(target: &str, user: &str, secret: &str) -> bool {
+    #[cfg(windows)]
+    {
+        windows::credential_store(target, user, secret)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (target, user, secret);
+        false
+    }
+}
+
+/// Read the secret for `target`, or None when absent.
+pub fn credential_load(target: &str) -> Option<String> {
+    #[cfg(windows)]
+    {
+        windows::credential_load(target)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = target;
+        None
+    }
+}
+
+/// Remove the secret (logout). Missing = success.
+pub fn credential_delete(target: &str) -> bool {
+    #[cfg(windows)]
+    {
+        windows::credential_delete(target)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = target;
+        false
+    }
+}
+
 /// Debug: host window geometry/visibility (video-not-visible troubleshooting).
+/// Debug builds / KINETO_DEBUG=1 only (M4-5).
 #[tauri::command]
-pub fn host_debug(state: tauri::State<'_, crate::AppState>) -> serde_json::Value {
+pub fn host_debug(state: tauri::State<'_, crate::AppState>) -> Result<serde_json::Value, String> {
+    if !crate::dbg::enabled() && !crate::dbg::debug_build() {
+        return Err("host_debug 仅在调试模式可用".into());
+    }
     let host = *state.host_hwnd.lock().unwrap();
     #[cfg(windows)]
     {
-        windows::host_debug(host)
+        Ok(windows::host_debug(host))
     }
     #[cfg(not(windows))]
     {

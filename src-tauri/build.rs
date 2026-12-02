@@ -13,8 +13,24 @@ fn main() {
     {
         let src = std::path::Path::new("resources/libmpv-2.dll");
         let dst = profile_dir.join("libmpv-2.dll");
-        if src.exists() && !dst.exists() {
-            let _ = std::fs::copy(src, dst);
+        // Refresh when the bundled dll changed — the old "only if missing" rule
+        // silently kept a stale dll in target/ after a dll upgrade.
+        let stale = match (std::fs::metadata(src), std::fs::metadata(&dst)) {
+            (Ok(s), Ok(d)) => s.len() != d.len(),
+            (Ok(_), Err(_)) => true,
+            (Err(_), _) => false,
+        };
+        if stale {
+            if std::fs::copy(src, &dst).is_ok() {
+                if let (Ok(sm), Ok(f)) = (
+                    std::fs::metadata(src),
+                    std::fs::OpenOptions::new().write(true).open(&dst),
+                ) {
+                    if let Ok(t) = sm.modified() {
+                        let _ = f.set_modified(t);
+                    }
+                }
+            }
         }
     }
 }
