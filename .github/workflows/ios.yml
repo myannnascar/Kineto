@@ -5,6 +5,9 @@ on:
   push:
     branches: [feature/ios]
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-latest
@@ -71,7 +74,8 @@ jobs:
           tail -n 120 ios-build.log > ci-error.txt
           git add -f ci-error.txt
           git commit -m "ci error log [skip ci]"
-          git push origin HEAD:ci-error-log
+          git remote set-url origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push -f origin HEAD:ci-error-log
 
       - name: Upload IPA artifact
         if: success()
