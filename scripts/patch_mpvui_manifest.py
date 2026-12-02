@@ -16,10 +16,11 @@ text = manifest.read_text(encoding="utf-8")
 
 if "// swift-tools-version: 6.3" not in text:
     raise SystemExit("unexpected MPVUI manifest tools version")
-text = text.replace("// swift-tools-version: 6.3", "// swift-tools-version: 5.10", 1)
-text = text.replace("    swiftLanguageModes: [.v6]\n", "")
+# 6.0 is the minimum version that supports `.iOS(.v18)` / `.macOS(.v15)`
+# while still being accepted by the Xcode 26.3 toolchain on the runner.
+text = text.replace("// swift-tools-version: 6.3", "// swift-tools-version: 6.0", 1)
 text = text.replace(",\n    swiftLanguageModes: [.v6]", "")
 text = text.replace("]) + binaryTargets,\n)", "]) + binaryTargets\n)")
 
 manifest.write_text(text, encoding="utf-8")
-print("patched", manifest, "to swift-tools-version 5.10")
+print("patched", manifest, "to swift-tools-version 6.0")
