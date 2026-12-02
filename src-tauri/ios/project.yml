@@ -102,8 +102,6 @@ targets:
     dependencies:
       - framework: {{ lib-output-file-name }}
         embed: false
-      - package: MPVUI
-        product: MPVUI
       {{~#each ios-libraries}}
       - framework: {{this}}
         embed: false{{/each}}
@@ -124,6 +122,8 @@ targets:
         {{~#each ios-frameworks}}
       - sdk: {{this}}.framework{{/each}}{{/if}}
       - sdk: WebKit.framework
+      - package: MPVUI
+        product: MPVUI
     preBuildScripts:
       {{~#each ios-pre-build-scripts}}
       {{#if this.path}}
