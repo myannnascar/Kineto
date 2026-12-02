@@ -31,7 +31,12 @@ def replace_once(text: str, old: str, new: str) -> str:
 def main() -> None:
     spec = SPEC.read_text(encoding="utf-8")
 
-    spec = replace_once(spec, "    iOS: 15.0\n", "    iOS: 18.0\n")
+    # tauri.conf.json already raises minimumSystemVersion to 18.0; older
+    # scaffold versions still emit 15.0, so normalize either case.
+    if "    iOS: 15.0\n" in spec:
+        spec = replace_once(spec, "    iOS: 15.0\n", "    iOS: 18.0\n")
+    elif "    iOS: 18.0\n" not in spec:
+        raise SystemExit("unexpected iOS deployment target in generated spec")
     spec = replace_once(spec, "configs:\n", MPVUI_PACKAGE + "configs:\n")
     spec = replace_once(
         spec, "      - sdk: WebKit.framework\n",
