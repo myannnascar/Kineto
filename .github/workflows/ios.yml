@@ -1,0 +1,51 @@
+name: iOS PoC build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/ios]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      MPVUI_VERSION: 0.11.0
+      XCFW_DIR: src-tauri/ios/Libmpv.xcframework
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Rust iOS target
+        run: rustup target add aarch64-apple-ios
+
+      - name: Download libmpv XCFramework
+        run: |
+          mkdir -p src-tauri/ios
+          curl -fL -o libmpv.xcframework.zip \
+            "https://github.com/LePips/MPVUI/releases/download/${MPVUI_VERSION}/Libmpv.xcframework.zip"
+          unzip -q -o libmpv.xcframework.zip -d src-tauri/ios
+
+      - name: Tauri iOS init
+        run: pnpm exec tauri ios init --no-install-dependencies
+
+      - name: Tauri iOS build
+        run: pnpm exec tauri ios build
+
+      - name: Upload IPA artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kineto-ios-poc
+          path: src-tauri/gen/apple/build/arm64/*.ipa
+          if-no-files-found: warn

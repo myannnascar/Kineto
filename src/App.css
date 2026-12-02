@@ -14,6 +14,48 @@
     "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
+/* ---- M26 iOS 播放器 PoC：全屏内容 + safe area（HIG Layout 2026-09-09）---- */
+.ios-player {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  color: #fff;
+  font-family: var(--font);
+  overflow: hidden;
+}
+.ios-player-video {
+  position: absolute;
+  inset: 0;
+  background: #000;
+}
+.ios-player-top,
+.ios-player-osc {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
+  box-sizing: border-box;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), transparent);
+  pointer-events: none;
+}
+.ios-player-top {
+  top: 0;
+}
+.ios-player-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.ios-player-osc {
+  top: auto;
+  bottom: 0;
+  padding: 12px 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.72), transparent);
+  font-size: 13px;
+}
+.ios-player-error {
+  color: #ff9f9f;
+}
+
 /* ---- M7 液态玻璃主题层（macOS 27 Golden Gate 语汇）----
    :root 上面是播放器 :root 基线（Win 风 OSC —— 故意不动）。
    本层只作用于主窗 body[data-theme]；播放器窗无此属性，完全不命中。 */

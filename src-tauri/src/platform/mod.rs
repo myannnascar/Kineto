@@ -5,6 +5,8 @@
 
 use std::path::PathBuf;
 
+#[cfg(target_os = "ios")]
+mod apple;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(windows)]
@@ -27,6 +29,8 @@ pub trait Platform {
     fn window_effect() -> WindowEffect;
 }
 
+#[cfg(target_os = "ios")]
+pub use apple::ApplePlatform as Current;
 #[cfg(target_os = "macos")]
 pub use macos::MacOsPlatform as Current;
 #[cfg(windows)]
