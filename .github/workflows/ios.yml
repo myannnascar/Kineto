@@ -42,7 +42,7 @@ jobs:
       - name: Tauri iOS build
         run: |
           set -o pipefail
-          pnpm exec tauri ios build 2>&1 | tee ios-build.log
+          pnpm exec tauri ios build --no-sign 2>&1 | tee ios-build.log
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             echo "::group::iOS build log tail"
@@ -51,6 +51,14 @@ jobs:
             tail -n 20 ios-build.log | sed 's/^/::error::/'
           fi
           exit "$code"
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-log
+          path: ios-build.log
+          if-no-files-found: ignore
 
       - name: Upload IPA artifact
         if: success()
