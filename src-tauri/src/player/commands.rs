@@ -224,7 +224,14 @@ pub async fn player_open(
             core.destroy();
         }
     }
+    // M26: HWND is a Windows-only concept. iOS is a single full-screen WebView
+    // with a native video view underneath; there is no popup to anchor and no
+    // DWM frame to collapse. Keep the state slot at 0 so the no-op platform
+    // fallbacks in `platform/mod.rs` stay inert.
+    #[cfg(windows)]
     let player_hwnd = win.hwnd().map_err(|e| e.to_string())?.0 as isize;
+    #[cfg(not(windows))]
+    let player_hwnd = 0isize;
     *state.player_hwnd.lock().unwrap() = player_hwnd;
     // M21-4: no DWM minimize/restore zoom for this window (it would animate a
     // border-only ghost of the transparent webview). M21-9: also drop Win11's
