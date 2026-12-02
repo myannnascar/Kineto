@@ -37,7 +37,7 @@ jobs:
           unzip -q -o libmpv.xcframework.zip -d src-tauri/ios
 
       - name: Tauri iOS init
-        run: pnpm exec tauri ios init --no-install-dependencies
+        run: pnpm exec tauri ios init --ci --skip-targets-install
 
       - name: Tauri iOS build
         run: pnpm exec tauri ios build
