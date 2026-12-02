@@ -46,9 +46,12 @@ jobs:
           code=${PIPESTATUS[0]}
           if [ "$code" -ne 0 ]; then
             echo "::group::iOS build log tail"
-            tail -n 60 ios-build.log
+            tail -n 80 ios-build.log
             echo "::endgroup::"
-            tail -n 20 ios-build.log | sed 's/^/::error::/'
+            while IFS= read -r line; do
+              escaped=$(printf '%s' "$line" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e 's/\n/%0A/g')
+              echo "::error title=iOS build::$escaped"
+            done < <(grep -iE 'error:|failed|not found|no such' ios-build.log | tail -n 15)
           fi
           exit "$code"
 
