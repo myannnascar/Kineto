@@ -14,5 +14,6 @@ releases/
 **/SPEC.md
 /.codebuddy/
 /.workbuddy/
+/.vscode/
 /--help
 /.tmp_space_test
